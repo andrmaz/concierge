@@ -1,0 +1,34 @@
+{
+  "name": "concierge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "mastra dev",
+    "deploy:staging": "mastra deploy --env staging --env-file .env.staging.example",
+    "ask": "node src/cli.ts ask",
+    "evaluate": "node src/cli.ts evaluate",
+    "check": "vp check && tsc --noEmit",
+    "test": "vp test",
+    "build": "vp pack"
+  },
+  "dependencies": {
+    "@ai-sdk/provider": "3.0.19",
+    "@langfuse/client": "6.2.0",
+    "@langfuse/otel": "6.2.0",
+    "@langfuse/tracing": "6.2.0",
+    "@mastra/core": "1.89.0",
+    "@mastra/memory": "1.44.0",
+    "@opentelemetry/sdk-node": "0.217.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "mastra": "1.43.0",
+    "typescript": "5.9.3",
+    "vite-plus": "1.10.0"
+  },
+  "engines": {
+    "node": "^24.11.0"
+  }
+}
