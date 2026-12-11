@@ -19,7 +19,7 @@
     "@langfuse/tracing": "6.2.0",
     "@mastra/core": "1.89.0",
     "@mastra/memory": "1.44.0",
-    "@opentelemetry/sdk-node": "0.217.0",
+    "@opentelemetry/sdk-node": "0.302.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
