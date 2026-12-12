@@ -5,11 +5,11 @@ import type { createJudge } from "./mastra.ts";
 
 export const evaluatorVersion = "banking-evaluators-v1";
 const codeMetrics = ["routing", "source_match", "required_content", "privacy"] as const;
-export type Metric = (typeof codeMetrics)[number] | "judge";
+type Metric = (typeof codeMetrics)[number] | "judge";
 export type Score = { name: Metric; value: 0 | 1; comment?: string };
 export type CaseResult = { id: string; scores: { name: string; value: unknown }[] };
 
-export function scoreReply(scenario: Scenario, reply: Reply): Score[] {
+function scoreReply(scenario: Scenario, reply: Reply): Score[] {
   const checks: Record<(typeof codeMetrics)[number], boolean> = {
     routing: reply.intent === scenario.intent && reply.disposition === scenario.disposition,
     source_match:
