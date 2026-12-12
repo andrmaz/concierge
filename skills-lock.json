@@ -1,0 +1,61 @@
+{
+  "skills": {
+    "codebase-design": {
+      "commit": "8497ce434abe59d36dc159ef47d46b4f84912c4f",
+      "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
+      "skillPath": "skills/engineering/codebase-design/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "fallow": {
+      "commit": "6a1975bf349b5152448694404506f497a24442b0",
+      "computedHash": "8c45e254375482a42828a7bc7ffb1d8fac15979433824ff7d7f7cdb36bca0bfa",
+      "skillPath": "fallow/skills/fallow/SKILL.md",
+      "source": "fallow-rs/fallow-skills",
+      "sourceType": "github"
+    },
+    "fallow-cloud-setup": {
+      "commit": "6a1975bf349b5152448694404506f497a24442b0",
+      "computedHash": "beee14dfec7368a6e8d0a1ff90b51a414fbfdb3ee7274e6f4faaa42325e8b41c",
+      "skillPath": "fallow/skills/fallow-cloud-setup/SKILL.md",
+      "source": "fallow-rs/fallow-skills",
+      "sourceType": "github"
+    },
+    "fallow-mutation": {
+      "commit": "6a1975bf349b5152448694404506f497a24442b0",
+      "computedHash": "7f6232bd4bf09b62877b5fe07570b63623d30b20608520c0ead761ef79b9b6d4",
+      "skillPath": "fallow/skills/fallow-mutation/SKILL.md",
+      "source": "fallow-rs/fallow-skills",
+      "sourceType": "github"
+    },
+    "fallow-review": {
+      "commit": "6a1975bf349b5152448694404506f497a24442b0",
+      "computedHash": "894b5bec0568daccbadb7b2eb6608941e29be34d4cc0d5f6c837d610ca2aed34",
+      "skillPath": "fallow/skills/fallow-review/SKILL.md",
+      "source": "fallow-rs/fallow-skills",
+      "sourceType": "github"
+    },
+    "fallow-setup": {
+      "commit": "6a1975bf349b5152448694404506f497a24442b0",
+      "computedHash": "75537934f708cc44d537b180bca5e39cd6cea515bb2bfe85aec2dff4f49e6cb5",
+      "skillPath": "fallow/skills/fallow-setup/SKILL.md",
+      "source": "fallow-rs/fallow-skills",
+      "sourceType": "github"
+    },
+    "improve-codebase-architecture": {
+      "commit": "8497ce434abe59d36dc159ef47d46b4f84912c4f",
+      "computedHash": "5d69191136d3a0d622ff3a4a07dfa96ec286326380946b8a5e335d5cb6f6b8bc",
+      "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "setup-matt-pocock-skills": {
+      "commit": "8497ce434abe59d36dc159ef47d46b4f84912c4f",
+      "computedHash": "3262bb8a8f956e7f74d86739fdba726eef9fe0db5036d52cfe712d2b29cbe557",
+      "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
