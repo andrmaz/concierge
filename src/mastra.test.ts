@@ -22,6 +22,9 @@ it("uses the grounded candidate prompt and validates the judge response", async 
     expect(new Headers(init.headers).get("authorization")).toBe("Bearer synthetic-only");
     if (isJudge) {
       expect(JSON.stringify(request.messages)).toContain("one-sentence");
+      if (JSON.stringify(request.messages).includes("action-first clarity")) {
+        expect(JSON.stringify(request.messages)).not.toContain("professional and useful");
+      }
     } else {
       expect(JSON.stringify(request.messages)).toContain("demo financial assistant");
       expect(JSON.stringify(request.messages)).toContain("Policy CARD-02");
@@ -63,7 +66,18 @@ it("uses the grounded candidate prompt and validates the judge response", async 
       response: reply.text,
     }),
   ).resolves.toEqual({ pass: true, reason: "Follows the test policy." });
-  expect(fetch).toHaveBeenCalledTimes(2);
+  await expect(
+    createJudge(
+      "openrouter/openai/gpt-4.1-mini",
+      "action-first",
+    )({
+      message: "I lost my card",
+      rubric: "Lead with locking the card.",
+      response: reply.text,
+    }),
+  ).resolves.toMatchObject({ pass: true });
+  expect(JSON.stringify(fetch.mock.calls[2])).toContain("action-first clarity");
+  expect(fetch).toHaveBeenCalledTimes(3);
 }, 20_000);
 
 it("configures both model roles for OpenRouter and rejects missing credentials or direct providers", async () => {
