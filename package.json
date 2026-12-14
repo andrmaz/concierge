@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@types/node": "24.10.1",
+    "fallow": "^3.57.0",
     "mastra": "1.43.0",
     "typescript": "5.9.3",
     "vite-plus": "1.10.0"

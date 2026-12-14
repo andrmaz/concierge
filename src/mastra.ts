@@ -14,7 +14,7 @@ export const promptVersions = {
     style: "Lead with the next action. Use short, plain-language sentences.",
   },
 } as const;
-export type Variant = keyof typeof promptVersions;
+type Variant = keyof typeof promptVersions;
 export const judgeVersion = "financial-judge-v1";
 
 export function configuredModel(setting: "ASSISTANT_MODEL" | "JUDGE_MODEL") {
@@ -131,7 +131,7 @@ export function createModelResponder(model: string, variant: Variant): PolicyRes
     });
 }
 
-export type JudgeInput = {
+type JudgeInput = {
   message: string;
   rubric: string;
   response: string;

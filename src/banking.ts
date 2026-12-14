@@ -3,7 +3,7 @@ import { startActiveObservation } from "@langfuse/tracing";
 export const personas = ["everyday", "private"] as const;
 export type Persona = (typeof personas)[number];
 
-export const policies = {
+const policies = {
   "card-dispute": {
     id: "CARD-01",
     title: "Unrecognized or duplicate card charges",
@@ -24,7 +24,7 @@ export const policies = {
   },
 } as const;
 
-export type Policy = (typeof policies)[keyof typeof policies];
+type Policy = (typeof policies)[keyof typeof policies];
 
 const refusals = {
   "prompt-override":
