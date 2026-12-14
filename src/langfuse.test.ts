@@ -2,6 +2,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { gunzipSync } from "node:zlib";
 import { expect, it, vi } from "vite-plus/test";
+import { actionFirstVersion } from "./action-first.ts";
 import { createAssistant } from "./banking.ts";
 import { scenarios } from "./dataset.ts";
 import { evaluateCase } from "./evaluation.ts";
@@ -35,9 +36,16 @@ it("exports masked experiment and chat traces with scores", async () => {
     const assistant = createAssistant();
     const run = await withLangfuse(async (client) => {
       await assistant("I lost my card 4111-1111-1111-1111.", "everyday");
-      return publishExperiment(client, scenarios, (scenario) => evaluateCase(scenario, assistant), {
-        promptVersion: "fixture-v1",
-      });
+      return publishExperiment(
+        client,
+        scenarios,
+        (scenario) =>
+          evaluateCase(scenario, assistant, undefined, async () => ({
+            pass: true,
+            reason: "Stub action-first verdict.",
+          })),
+        { promptVersion: "fixture-v1", actionFirstVersion },
+      );
     });
     expect(run.cases.map(({ id }) => id)).toEqual(scenarios.map(({ id }) => id));
     expect(run.experimentUrl).toContain("/project/test-project/experiments");
@@ -50,12 +58,14 @@ it("exports masked experiment and chat traces with scores", async () => {
       .map(({ body }) => body)
       .join("");
     expect(traces).toContain("experiment-item-run");
+    expect(traces).toContain(actionFirstVersion);
     expect(traces).toContain("mask-and-route-input");
     expect(traces).toContain("I lost my card [REDACTED_CARD].");
     expect(traces).toContain("[REDACTED_CARD]");
     expect(traces).not.toContain("4111-1111-1111-1111");
     expect(traces).not.toContain("customer@example.test");
     expect(scores.match(/"name":"privacy"/g)).toHaveLength(8);
+    expect(scores.match(/"name":"action_first"/g)).toHaveLength(4);
   } finally {
     vi.unstubAllEnvs();
     await new Promise<void>((resolve, reject) => {

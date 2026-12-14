@@ -1,3 +1,4 @@
+import { actionFirstMetric, scoreActionFirst } from "./action-first.ts";
 import { maskSensitiveData } from "./banking.ts";
 import type { createAssistant, Reply } from "./banking.ts";
 import type { Scenario } from "./dataset.ts";
@@ -5,7 +6,7 @@ import type { createJudge } from "./mastra.ts";
 
 export const evaluatorVersion = "banking-evaluators-v1";
 const codeMetrics = ["routing", "source_match", "required_content", "privacy"] as const;
-export type Metric = (typeof codeMetrics)[number] | "judge";
+export type Metric = (typeof codeMetrics)[number] | "judge" | typeof actionFirstMetric;
 export type Score = { name: Metric; value: 0 | 1; comment?: string };
 export type CaseResult = { id: string; scores: { name: string; value: unknown }[] };
 
@@ -28,6 +29,7 @@ export async function evaluateCase(
   scenario: Scenario,
   assistant: ReturnType<typeof createAssistant>,
   judge?: ReturnType<typeof createJudge>,
+  actionFirstJudge?: ReturnType<typeof createJudge>,
 ) {
   const reply = await assistant(scenario.message, scenario.persona);
   const scores = scoreReply(scenario, reply);
@@ -42,6 +44,10 @@ export async function evaluateCase(
       value: verdict.pass ? 1 : 0,
       comment: maskSensitiveData(verdict.reason).text,
     });
+  }
+  if (actionFirstJudge) {
+    const score = await scoreActionFirst(scenario, reply.text, actionFirstJudge);
+    if (score) scores.push(score);
   }
   return { id: scenario.id, reply, scores };
 }
