@@ -44,7 +44,7 @@ To improve a response, review it in Studio alongside its trace, then add a synth
 
 Sign in with `npm exec -- mastra auth login`, then run `npm run deploy:staging` and select the intended organization and project. The command uses a checked-in, non-secret env file rather than uploading your local `.env`. Use the hosted Studio URL from the deployment and sign in with your Platform account. Direct API routes deny access by default; if you need programmatic access, store a strong `CONCIERGE_API_TOKEN` in the staging environment and send it as a bearer token. For model mode and observability, configure the OpenRouter and Langfuse variables above in the Platform environment, not in the repository. Keep Platform-managed Studio authentication enabled.
 
-The CLI stores your project selection in the local, ignored `.mastra-project.json`. A fresh checkout selects its own Platform project.
+A fresh checkout selects its own Platform project.
 
 ## Compare a baseline and candidate
 
