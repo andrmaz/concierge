@@ -1,6 +1,6 @@
 # Concierge
 
-Concierge is a synthetic financial assistant: users chat with it in Mastra Studio, every reply is traced in Langfuse, and evals and experiments drive improvements. It is not a real financial service.
+Concierge is a synthetic financial assistant: users chat with it in Mastra Studio, and evals and experiments drive improvements. It is not a real financial service.
 
 ## Commands
 
