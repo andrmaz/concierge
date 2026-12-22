@@ -5,8 +5,7 @@ import { parseArgs } from "node:util";
 import { propagateAttributes } from "@langfuse/tracing";
 import { createAssistant, personas } from "./banking.ts";
 import { datasetVersion, scenarios } from "./dataset.ts";
-import { evaluateCase, evaluatorVersion, gateFailures, validateCaseIds } from "./evaluation.ts";
-import type { CaseResult } from "./evaluation.ts";
+import { evaluatorVersion, runEvaluation } from "./evaluation.ts";
 import type { createJudge } from "./mastra.ts";
 
 const help = `Concierge (synthetic financial assistant)
@@ -62,6 +61,9 @@ async function main() {
   const persona = choose(values.persona, personas, "persona");
   if (mode === "fixture" && (values.variant !== undefined || values.judge)) {
     throw new Error("--variant and --judge require --mode model.");
+  }
+  if (values.report !== undefined && !values.report.trim()) {
+    throw new Error("--report requires a file path.");
   }
   if (existsSync(".env")) process.loadEnvFile();
 
@@ -125,35 +127,26 @@ async function main() {
     return;
   }
 
-  const runCase = (scenario: (typeof scenarios)[number]) =>
-    evaluateCase(scenario, assistant, judge);
-  const ids = validateCaseIds(scenarios.map(({ id }) => id));
-  let publication;
-  let results: CaseResult[];
-  if (values.publish) {
-    const { withLangfuse, publishExperiment } = await import("./langfuse.ts");
-    publication = await withLangfuse((client) =>
-      publishExperiment(client, scenarios, runCase, metadata),
-    );
-    results = publication.cases;
-  } else {
-    results = [];
-    for (const scenario of scenarios) {
-      const { id, scores } = await runCase(scenario);
-      results.push({ id, scores });
-    }
-  }
-  const failures = gateFailures(ids, results, Boolean(judge));
+  const { results, publication, failures } = await runEvaluation(
+    scenarios,
+    assistant,
+    judge,
+    values.publish
+      ? async (runCase) => {
+          const { withLangfuse, publishExperiment } = await import("./langfuse.ts");
+          return withLangfuse((client) => publishExperiment(client, scenarios, runCase, metadata));
+        }
+      : undefined,
+  );
   for (const { id, scores } of results) {
     console.log(`${id}: ${scores.map(({ name, value }) => `${name}=${value}`).join(" ")}`);
   }
   console.log(
-    `${metadata.promptVersion} on ${datasetVersion}: ${failures.length ? "FAIL" : "PASS"} (${results.length}/${ids.size} cases)`,
+    `${metadata.promptVersion} on ${datasetVersion}: ${failures.length ? "FAIL" : "PASS"} (${results.length}/${scenarios.length} cases)`,
   );
   if (publication)
     console.log(`Langfuse: ${publication.experimentUrl ?? publication.experimentId}`);
   if (values.report !== undefined) {
-    if (!values.report.trim()) throw new Error("--report requires a file path.");
     await mkdir(dirname(values.report), { recursive: true });
     const experiment = publication && {
       id: publication.experimentId,
@@ -168,7 +161,7 @@ async function main() {
   if (failures.length) throw new Error(`Evaluation gate failed:\n${failures.join("\n")}`);
 }
 
-main().catch((error: unknown) => {
+await main().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : "The command failed unexpectedly.");
   process.exitCode = 1;
 });
