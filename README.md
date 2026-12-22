@@ -67,7 +67,7 @@ The versioned dataset in `src/dataset.ts` starts with eight synthetic cases: car
 
 ## CI and data boundaries
 
-Pull requests run the credential-free fixture gate. To run the live gate, configure the GitHub Actions `financial-eval` environment with the OpenRouter and Langfuse secrets shown in `.env.example`, optional `LANGFUSE_BASE_URL`, `ASSISTANT_MODEL`, and `JUDGE_MODEL` variables, and protection rules for trusted refs and reviewers. Dispatch **Assistant checks** with the candidate variant. Nothing is promoted automatically.
+Pull requests run the credential-free fixture gate. To run the live gate, configure the GitHub Actions `financial-eval` environment with the OpenRouter and Langfuse secrets shown in `.env.example`, optional `LANGFUSE_BASE_URL`, `ASSISTANT_MODEL`, and `JUDGE_MODEL` variables, and protection rules for trusted refs and reviewers. Dispatch **Assistant regression and model evaluation** with the candidate variant. Nothing is promoted automatically.
 
 Use **only synthetic data**. This demo has no account connection or transaction tools. It masks common card number, email, and formatted US SSN patterns before generation and on returned text; those patterns are not comprehensive PII detection. Langfuse traces contain the masked message and answer, routing and policy decisions, redaction counts, and model usage; a mask also runs on every exported field. Published experiments include masked synthetic inputs, outputs, and scores for review. Model mode sends the masked input through OpenRouter to the selected provider. These checks are a starting point for evaluation, not financial or compliance certification.
 

@@ -76,7 +76,8 @@ it("traces Studio chats as one masked Langfuse session per thread", async () => 
       process.execPath,
       ["--input-type=module", "-e", script],
       {
-        timeout: 30_000,
+        // Cold Mastra and OpenTelemetry imports take ~20 s alone and longer under parallel test files.
+        timeout: 90_000,
         env: {
           ...process.env,
           STUDIO_MODE: "model",
@@ -125,4 +126,4 @@ it("traces Studio chats as one masked Langfuse session per thread", async () => 
       server.close((error) => (error ? reject(error) : resolve()));
     });
   }
-}, 40_000);
+}, 120_000);
