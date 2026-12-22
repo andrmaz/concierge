@@ -153,12 +153,15 @@ async function main() {
     evaluateCase(scenario, assistant, judge, actionFirstJudge);
   const ids = validateCaseIds(scenarios.map(({ id }) => id));
   let publication;
+  let calibration: Awaited<ReturnType<typeof calibrateActionFirst>> | undefined;
   let results: CaseResult[];
   if (values.publish) {
     const { withLangfuse, publishExperiment } = await import("./langfuse.ts");
-    publication = await withLangfuse((client) =>
-      publishExperiment(client, scenarios, runCase, metadata),
-    );
+    publication = await withLangfuse(async (client) => {
+      const experiment = await publishExperiment(client, scenarios, runCase, metadata);
+      if (actionFirstJudge) calibration = await calibrateActionFirst(actionFirstJudge);
+      return experiment;
+    });
     results = publication.cases;
   } else {
     results = [];
@@ -166,6 +169,7 @@ async function main() {
       const { id, scores } = await runCase(scenario);
       results.push({ id, scores });
     }
+    if (actionFirstJudge) calibration = await calibrateActionFirst(actionFirstJudge);
   }
   const failures = gateFailures(ids, results, Boolean(judge));
   const reportResults = results.map(({ id, scores }) => ({
@@ -187,7 +191,6 @@ async function main() {
   );
   if (publication)
     console.log(`Langfuse: ${publication.experimentUrl ?? publication.experimentId}`);
-  const calibration = actionFirstJudge && (await calibrateActionFirst(actionFirstJudge));
   if (calibration) {
     const mismatches = calibration.examples.filter(({ expected, actual }) => expected !== actual);
     console.log(
