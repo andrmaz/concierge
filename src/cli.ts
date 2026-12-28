@@ -3,6 +3,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { propagateAttributes } from "@langfuse/tracing";
+import {
+  actionFirstMetric,
+  actionFirstRubric,
+  actionFirstVersion,
+  calibrateActionFirst,
+} from "./action-first.ts";
 import { createAssistant, personas } from "./banking.ts";
 import { datasetVersion, scenarios } from "./dataset.ts";
 import { evaluateCase, evaluatorVersion, gateFailures, validateCaseIds } from "./evaluation.ts";
@@ -12,7 +18,8 @@ import type { createJudge } from "./mastra.ts";
 const help = `Concierge (synthetic financial assistant)
 
 npm run ask -- "I lost my card" [--persona everyday|private] [--mode fixture|model] [--variant baseline|candidate] [--publish]
-npm run evaluate -- [--mode fixture|model] [--variant baseline|candidate] [--judge] [--publish] [--report path]
+npm run evaluate -- [--mode fixture|model] [--variant baseline|candidate] [--judge] [--action-first] [--publish] [--report path]
+node src/cli.ts compare <baseline-report> <candidate-report>
 
 Default: fixture mode, no model calls or Langfuse uploads. Use synthetic data only.`;
 
@@ -29,6 +36,12 @@ function choose<T extends string>(
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
+  if (command === "compare" && !args.includes("--help")) {
+    if (args.length !== 2) throw new Error(help);
+    const { compareReports } = await import("./comparison.ts");
+    console.log(JSON.stringify(await compareReports(args[0], args[1]), null, 2));
+    return;
+  }
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -37,6 +50,7 @@ async function main() {
       variant: { type: "string" },
       persona: { type: "string" },
       judge: { type: "boolean" },
+      "action-first": { type: "boolean" },
       publish: { type: "boolean" },
       report: { type: "string" },
       help: { type: "boolean" },
@@ -52,6 +66,7 @@ async function main() {
       (positionals.length !== 1 ||
         !positionals[0].trim() ||
         values.judge ||
+        values["action-first"] ||
         values.report !== undefined)) ||
     (command === "evaluate" && (positionals.length || values.persona !== undefined))
   ) {
@@ -60,8 +75,11 @@ async function main() {
   const mode = choose(values.mode, ["fixture", "model"] as const, "mode");
   const variant = choose(values.variant, ["baseline", "candidate"] as const, "variant");
   const persona = choose(values.persona, personas, "persona");
-  if (mode === "fixture" && (values.variant !== undefined || values.judge)) {
-    throw new Error("--variant and --judge require --mode model.");
+  if (
+    mode === "fixture" &&
+    (values.variant !== undefined || values.judge || values["action-first"])
+  ) {
+    throw new Error("--variant, --judge and --action-first require --mode model.");
   }
   if (existsSync(".env")) process.loadEnvFile();
 
@@ -74,6 +92,7 @@ async function main() {
   };
   let assistant = createAssistant();
   let judge: ReturnType<typeof createJudge> | undefined;
+  let actionFirstJudge: ReturnType<typeof createJudge> | undefined;
   if (mode === "model") {
     process.env.MASTRA_TELEMETRY_DISABLED ??= "true";
     const { configuredModel, createModelResponder, createJudge, promptVersions, judgeVersion } =
@@ -86,6 +105,11 @@ async function main() {
       metadata.judgeModel = configuredModel("JUDGE_MODEL");
       metadata.judgeVersion = judgeVersion;
       judge = createJudge(metadata.judgeModel);
+    }
+    if (values["action-first"]) {
+      metadata.actionFirstModel = configuredModel("JUDGE_MODEL");
+      metadata.actionFirstVersion = actionFirstVersion;
+      actionFirstJudge = createJudge(metadata.actionFirstModel, "action-first");
     }
   }
 
@@ -126,15 +150,18 @@ async function main() {
   }
 
   const runCase = (scenario: (typeof scenarios)[number]) =>
-    evaluateCase(scenario, assistant, judge);
+    evaluateCase(scenario, assistant, judge, actionFirstJudge);
   const ids = validateCaseIds(scenarios.map(({ id }) => id));
   let publication;
+  let calibration: Awaited<ReturnType<typeof calibrateActionFirst>> | undefined;
   let results: CaseResult[];
   if (values.publish) {
     const { withLangfuse, publishExperiment } = await import("./langfuse.ts");
-    publication = await withLangfuse((client) =>
-      publishExperiment(client, scenarios, runCase, metadata),
-    );
+    publication = await withLangfuse(async (client) => {
+      const experiment = await publishExperiment(client, scenarios, runCase, metadata);
+      if (actionFirstJudge) calibration = await calibrateActionFirst(actionFirstJudge);
+      return experiment;
+    });
     results = publication.cases;
   } else {
     results = [];
@@ -142,16 +169,37 @@ async function main() {
       const { id, scores } = await runCase(scenario);
       results.push({ id, scores });
     }
+    if (actionFirstJudge) calibration = await calibrateActionFirst(actionFirstJudge);
   }
   const failures = gateFailures(ids, results, Boolean(judge));
-  for (const { id, scores } of results) {
-    console.log(`${id}: ${scores.map(({ name, value }) => `${name}=${value}`).join(" ")}`);
+  const reportResults = results.map(({ id, scores }) => ({
+    id,
+    scores,
+    actionFirst: actionFirstJudge
+      ? actionFirstRubric(id)
+        ? (scores.find(({ name }) => name === actionFirstMetric)?.value ?? "unavailable")
+        : "not_applicable"
+      : undefined,
+  }));
+  for (const { id, scores, actionFirst } of reportResults) {
+    const metrics = scores.map(({ name, value }) => `${name}=${value}`);
+    if (typeof actionFirst === "string") metrics.push(`${actionFirstMetric}=${actionFirst}`);
+    console.log(`${id}: ${metrics.join(" ")}`);
   }
   console.log(
     `${metadata.promptVersion} on ${datasetVersion}: ${failures.length ? "FAIL" : "PASS"} (${results.length}/${ids.size} cases)`,
   );
   if (publication)
     console.log(`Langfuse: ${publication.experimentUrl ?? publication.experimentId}`);
+  if (calibration) {
+    const mismatches = calibration.examples.filter(({ expected, actual }) => expected !== actual);
+    console.log(
+      `${actionFirstVersion} (advisory): ${calibration.examples.length - mismatches.length}/${calibration.examples.length} calibration labels matched; benchmark ${calibration.meetsBenchmark ? "met" : "not met"}`,
+    );
+    for (const { id, expected, actual } of mismatches) {
+      console.log(`  ${id}: expected ${expected}, got ${actual ?? "unavailable"}`);
+    }
+  }
   if (values.report !== undefined) {
     if (!values.report.trim()) throw new Error("--report requires a file path.");
     await mkdir(dirname(values.report), { recursive: true });
@@ -162,7 +210,7 @@ async function main() {
     };
     await writeFile(
       values.report,
-      `${JSON.stringify({ metadata, results, failures, experiment }, null, 2)}\n`,
+      `${JSON.stringify({ metadata, results: reportResults, failures, experiment, calibration }, null, 2)}\n`,
     );
   }
   if (failures.length) throw new Error(`Evaluation gate failed:\n${failures.join("\n")}`);
