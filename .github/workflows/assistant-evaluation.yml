@@ -5,12 +5,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      variant:
-        description: Prompt variant to evaluate against the synthetic dataset
-        type: choice
-        options: [candidate, baseline]
-        default: candidate
 
 permissions:
   contents: read
@@ -42,9 +36,14 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      - run: npm run evaluate -- --mode model --variant "$VARIANT" --judge --publish --report reports/experiment.json
+      - name: Publish baseline and candidate experiments
+        run: |
+          status=0
+          for variant in baseline candidate; do
+            npm run evaluate -- --mode model --variant "$variant" --judge --publish --report "reports/$variant.json" || status=1
+          done
+          exit "$status"
         env:
-          VARIANT: ${{ inputs.variant }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           ASSISTANT_MODEL: ${{ vars.ASSISTANT_MODEL }}
           JUDGE_MODEL: ${{ vars.JUDGE_MODEL }}
@@ -52,8 +51,13 @@ jobs:
           LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
           LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
           LANGFUSE_TRACING_ENVIRONMENT: ci
+      - name: Summarize paired results
+        if: ${{ !cancelled() }}
+        run: node src/compare-reports.ts >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
-          name: experiment-${{ inputs.variant }}
-          path: reports/experiment.json
+          name: experiment-reports
+          path: |
+            reports/baseline.json
+            reports/candidate.json

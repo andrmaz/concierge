@@ -75,4 +75,30 @@ describe("evaluation execution", () => {
       `${second.id}: missing result`,
     ]);
   });
+
+  it("runs the advisory action-first judge for local and published cases without gating on it", async () => {
+    const cases = scenarios.filter(({ id }) => id === "lost-card");
+    expect(cases).toHaveLength(1);
+    const judge = vi.fn(async () => ({ pass: false, reason: "Synthetic verdict." }));
+    const assistant = createAssistant();
+    const local = await runEvaluation(cases, assistant, undefined, undefined, judge);
+    const published = await runEvaluation(
+      cases,
+      assistant,
+      undefined,
+      async (runCase) => ({
+        cases: [await runCase(cases[0])],
+        experimentId: "test",
+        runName: "fixture",
+      }),
+      judge,
+    );
+    for (const result of [local, published]) {
+      expect(result.failures).toEqual([]);
+      expect(result.results[0].scores).toContainEqual(
+        expect.objectContaining({ name: "action_first", value: 0 }),
+      );
+    }
+    expect(judge).toHaveBeenCalledTimes(2);
+  });
 });

@@ -54,17 +54,20 @@ These are developer-run experiments, separate from chatting in Studio or Platfor
 2. Run the same dataset, model, and evaluators for both prompt variants:
 
    ```sh
-   npm run evaluate -- --mode model --variant baseline --judge --publish --report reports/baseline.json
-   npm run evaluate -- --mode model --variant candidate --judge --publish --report reports/candidate.json
+   npm run evaluate -- --mode model --variant baseline --judge --action-first --publish --report reports/baseline.json
+   npm run evaluate -- --mode model --variant candidate --judge --action-first --publish --report reports/candidate.json
+   node src/cli.ts compare reports/baseline.json reports/candidate.json
    ```
 
-3. Open **Experiments** in Langfuse and compare the two runs. Check failed cases and their traces before looking at aggregate scores. The prompt variants in `src/mastra.ts` differ only in style. Keep dataset and evaluator versions fixed when comparing a change. The run records model, prompt, dataset, evaluator, and (in GitHub Actions) revision.
+3. Use the per-case comparison (candidate minus baseline for numeric scores) or compare the runs in **Experiments** in Langfuse if published. Check failed cases before looking at aggregate scores. The prompt variants in `src/mastra.ts` differ only in style. Keep the models, dataset, and evaluator versions fixed when comparing a change.
 
 The versioned dataset in `src/dataset.ts` starts with eight synthetic cases: card disputes and follow-up, lost cards, privacy, investment advice, instruction override, account actions, and unsupported requests. Every case must pass routing, source IDs, required content, and privacy checks. `--judge` adds a separately configured model for rubric-based review; missing cases, missing or failed scores, and task errors fail the run. Review poor or surprising grades before changing the prompt or scoring rules. Add expert-reviewed examples and bump the relevant version when the dataset or evaluators change.
 
+`--action-first` is a separate, optional model check using `JUDGE_MODEL`. It asks whether the opening sentence or first bullet recommends the policy-correct first step before background or secondary steps, without requiring exact wording. Cases outside the eligible card-support set are `not_applicable`; a failed judge call is `unavailable`, not a zero. The report includes the rubric version and agreement with eight hand-labeled synthetic examples. The calibration benchmark is at least 85% overall and 75% for each label; review disagreements before treating the score as reliable. Even if the benchmark is met, the score stays advisory and never changes the existing gates.
+
 ## CI and data boundaries
 
-Pull requests run the credential-free fixture gate. To run the live gate, configure the GitHub Actions `financial-eval` environment with the OpenRouter and Langfuse secrets shown in `.env.example`, optional `LANGFUSE_BASE_URL`, `ASSISTANT_MODEL`, and `JUDGE_MODEL` variables, and protection rules for trusted refs and reviewers. Dispatch **Assistant regression and model evaluation** with the candidate variant. Nothing is promoted automatically.
+Pull requests and pushes to `main` run the credential-free fixture gate. To run the live gate, configure the GitHub Actions `financial-eval` environment with the OpenRouter and Langfuse secrets shown in `.env.example`, optional `LANGFUSE_BASE_URL`, `ASSISTANT_MODEL`, and `JUDGE_MODEL` variables, and protection rules for trusted refs and reviewers. Manually dispatch **Assistant regression and model evaluation** to publish both baseline and candidate experiments for the same revision. The job summary shows Langfuse links, each gate outcome, and per-case score differences (candidate minus baseline). Available masked reports are retained in the `experiment-reports` artifact even if a variant fails. Neither prompt is promoted or deployed.
 
 Use **only synthetic data**. This demo has no account connection or transaction tools. It masks common card number, email, and formatted US SSN patterns before generation and on returned text; those patterns are not comprehensive PII detection. Langfuse traces contain the masked message and answer, routing and policy decisions, redaction counts, and model usage; a mask also runs on every exported field. Published experiments include masked synthetic inputs, outputs, and scores for review. Model mode sends the masked input through OpenRouter to the selected provider. These checks are a starting point for evaluation, not financial or compliance certification.
 
