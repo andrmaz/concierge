@@ -1,17 +1,70 @@
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { readFile, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { createAssistant } from "./banking.ts";
+import { publishExperiment, withLangfuse } from "./langfuse.ts";
 
-const originalArgv = process.argv;
+vi.mock("./banking.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./banking.ts")>()),
+  createAssistant: vi.fn(() => vi.fn()),
+}));
+vi.mock("./langfuse.ts", () => ({
+  withLangfuse: vi.fn((run: () => Promise<unknown>) => run()),
+  publishExperiment: vi.fn(async () => ({ cases: [], experimentId: "test", runName: "stub" })),
+}));
+
+const { argv, exitCode } = process;
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "log").mockImplementation(() => {});
+});
 
 afterEach(() => {
-  process.argv = originalArgv;
+  process.argv = argv;
+  process.exitCode = exitCode;
   vi.restoreAllMocks();
-  vi.resetModules();
   vi.doUnmock("./mastra.ts");
-  vi.doUnmock("./langfuse.ts");
   vi.doUnmock("./evaluation.ts");
   vi.doUnmock("node:fs/promises");
 });
 
+async function evaluate(...flags: string[]) {
+  process.argv = [...argv.slice(0, 2), "evaluate", ...flags];
+  await import("./cli.ts");
+}
+
+it.each([{ flags: [] }, { flags: ["--publish"] }])(
+  "rejects a blank report before execution with $flags",
+  async ({ flags }) => {
+    await evaluate(...flags, "--report", "  ");
+    expect(console.error).toHaveBeenCalledWith("--report requires a file path.");
+    expect(process.exitCode).toBe(1);
+    expect(createAssistant).not.toHaveBeenCalled();
+    expect(withLangfuse).not.toHaveBeenCalled();
+    expect(publishExperiment).not.toHaveBeenCalled();
+  },
+);
+
+it("writes the failed experiment report before exiting with an error", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "concierge-"));
+  try {
+    const path = join(dir, "report.json");
+    await evaluate("--publish", "--report", path);
+    expect(process.exitCode).toBe(1);
+    expect(JSON.parse(await readFile(path, "utf8"))).toEqual({
+      metadata: expect.objectContaining({ mode: "fixture" }),
+      results: [],
+      failures: expect.arrayContaining([expect.stringContaining("missing result")]),
+      experiment: { id: "test", name: "stub" },
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 it.each([true, false])(
   "calibrates before telemetry shutdown when publish is %s",
   async (publish) => {
@@ -34,9 +87,16 @@ it.each([true, false])(
     }));
     vi.doMock("./evaluation.ts", () => ({
       evaluatorVersion: "test",
-      validateCaseIds: (ids: string[]) => new Set(ids),
-      gateFailures: () => [],
-      evaluateCase: async (scenario: { id: string }) => ({ id: scenario.id, scores: [] }),
+      runEvaluation: async (
+        _scenarios: unknown,
+        _assistant: unknown,
+        _judge: unknown,
+        publishRun?: (runCase: () => Promise<unknown>) => Promise<unknown>,
+      ) => ({
+        results: [],
+        failures: [],
+        publication: await publishRun?.(async () => ({})),
+      }),
     }));
     vi.doMock("./langfuse.ts", () => ({
       withLangfuse: async (run: (client: object) => Promise<unknown>) => {
@@ -50,18 +110,14 @@ it.each([true, false])(
       publishExperiment: async () => ({ cases: [], experimentId: "synthetic" }),
     }));
 
-    process.argv = [
-      "node",
-      "cli.ts",
-      "evaluate",
+    await evaluate(
       "--mode",
       "model",
       "--action-first",
       "--report",
       "/tmp/concierge-report.json",
       ...(publish ? ["--publish"] : []),
-    ];
-    await import("./cli.ts");
+    );
     await vi.waitFor(() => expect(writeFile).toHaveBeenCalledOnce());
     expect(error).not.toHaveBeenCalled();
     expect(judge).toHaveBeenCalledTimes(8);
@@ -72,5 +128,6 @@ it.each([true, false])(
     ).toBe(true);
     const report = JSON.parse(String(writeFile.mock.calls[0][1]));
     expect(report.calibration.examples).toHaveLength(8);
+    vi.doUnmock("./langfuse.ts");
   },
 );

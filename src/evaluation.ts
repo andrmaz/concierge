@@ -8,7 +8,7 @@ export const evaluatorVersion = "banking-evaluators-v1";
 export const codeMetrics = ["routing", "source_match", "required_content", "privacy"] as const;
 export type Metric = (typeof codeMetrics)[number] | "judge" | typeof actionFirstMetric;
 export type Score = { name: Metric; value: 0 | 1; comment?: string };
-export type CaseResult = { id: string; scores: { name: string; value: unknown }[] };
+type CaseResult = { id: string; scores: { name: string; value: unknown }[] };
 
 function scoreReply(scenario: Scenario, reply: Reply): Score[] {
   const checks: Record<(typeof codeMetrics)[number], boolean> = {
@@ -80,4 +80,32 @@ export function gateFailures(
     if (!seen.has(id)) failures.push(`${id}: missing result`);
   }
   return failures;
+}
+
+type Publish = (runCase: (scenario: Scenario) => ReturnType<typeof evaluateCase>) => Promise<{
+  cases: CaseResult[];
+  experimentId: string;
+  experimentUrl?: string;
+  runName: string;
+}>;
+
+export async function runEvaluation(
+  scenarios: Scenario[],
+  assistant: ReturnType<typeof createAssistant>,
+  judge?: ReturnType<typeof createJudge>,
+  publish?: Publish,
+  actionFirstJudge?: ReturnType<typeof createJudge>,
+) {
+  const ids = validateCaseIds(scenarios.map(({ id }) => id));
+  const runCase = (scenario: Scenario) =>
+    evaluateCase(scenario, assistant, judge, actionFirstJudge);
+  const publication = await publish?.(runCase);
+  const results: CaseResult[] = publication?.cases ?? [];
+  if (!publish) {
+    for (const scenario of scenarios) {
+      const { id, scores } = await runCase(scenario);
+      results.push({ id, scores });
+    }
+  }
+  return { results, publication, failures: gateFailures(ids, results, Boolean(judge)) };
 }

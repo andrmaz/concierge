@@ -11,8 +11,7 @@ import {
 } from "./action-first.ts";
 import { createAssistant, personas } from "./banking.ts";
 import { datasetVersion, scenarios } from "./dataset.ts";
-import { evaluateCase, evaluatorVersion, gateFailures, validateCaseIds } from "./evaluation.ts";
-import type { CaseResult } from "./evaluation.ts";
+import { evaluatorVersion, runEvaluation } from "./evaluation.ts";
 import type { createJudge } from "./mastra.ts";
 
 const help = `Concierge (synthetic financial assistant)
@@ -80,6 +79,9 @@ async function main() {
     (values.variant !== undefined || values.judge || values["action-first"])
   ) {
     throw new Error("--variant, --judge and --action-first require --mode model.");
+  }
+  if (values.report !== undefined && !values.report.trim()) {
+    throw new Error("--report requires a file path.");
   }
   if (existsSync(".env")) process.loadEnvFile();
 
@@ -149,29 +151,25 @@ async function main() {
     return;
   }
 
-  const runCase = (scenario: (typeof scenarios)[number]) =>
-    evaluateCase(scenario, assistant, judge, actionFirstJudge);
-  const ids = validateCaseIds(scenarios.map(({ id }) => id));
-  let publication;
   let calibration: Awaited<ReturnType<typeof calibrateActionFirst>> | undefined;
-  let results: CaseResult[];
-  if (values.publish) {
-    const { withLangfuse, publishExperiment } = await import("./langfuse.ts");
-    publication = await withLangfuse(async (client) => {
-      const experiment = await publishExperiment(client, scenarios, runCase, metadata);
-      if (actionFirstJudge) calibration = await calibrateActionFirst(actionFirstJudge);
-      return experiment;
-    });
-    results = publication.cases;
-  } else {
-    results = [];
-    for (const scenario of scenarios) {
-      const { id, scores } = await runCase(scenario);
-      results.push({ id, scores });
-    }
-    if (actionFirstJudge) calibration = await calibrateActionFirst(actionFirstJudge);
-  }
-  const failures = gateFailures(ids, results, Boolean(judge));
+  const { results, publication, failures } = await runEvaluation(
+    scenarios,
+    assistant,
+    judge,
+    values.publish
+      ? async (runCase) => {
+          const { withLangfuse, publishExperiment } = await import("./langfuse.ts");
+          return withLangfuse(async (client) => {
+            const experiment = await publishExperiment(client, scenarios, runCase, metadata);
+            if (actionFirstJudge) calibration = await calibrateActionFirst(actionFirstJudge);
+            return experiment;
+          });
+        }
+      : undefined,
+    actionFirstJudge,
+  );
+  if (!values.publish && actionFirstJudge)
+    calibration = await calibrateActionFirst(actionFirstJudge);
   const reportResults = results.map(({ id, scores }) => ({
     id,
     scores,
@@ -187,7 +185,7 @@ async function main() {
     console.log(`${id}: ${metrics.join(" ")}`);
   }
   console.log(
-    `${metadata.promptVersion} on ${datasetVersion}: ${failures.length ? "FAIL" : "PASS"} (${results.length}/${ids.size} cases)`,
+    `${metadata.promptVersion} on ${datasetVersion}: ${failures.length ? "FAIL" : "PASS"} (${results.length}/${scenarios.length} cases)`,
   );
   if (publication)
     console.log(`Langfuse: ${publication.experimentUrl ?? publication.experimentId}`);
@@ -201,7 +199,6 @@ async function main() {
     }
   }
   if (values.report !== undefined) {
-    if (!values.report.trim()) throw new Error("--report requires a file path.");
     await mkdir(dirname(values.report), { recursive: true });
     const experiment = publication && {
       id: publication.experimentId,
@@ -216,7 +213,7 @@ async function main() {
   if (failures.length) throw new Error(`Evaluation gate failed:\n${failures.join("\n")}`);
 }
 
-main().catch((error: unknown) => {
+await main().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : "The command failed unexpectedly.");
   process.exitCode = 1;
 });
