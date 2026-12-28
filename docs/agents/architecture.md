@@ -13,7 +13,7 @@ Card-support scenarios are the initial evaluation set, not the full product scop
 - `src/mastra/index.ts`: Studio and Mastra Platform entry point. It wraps the shared pipeline in a custom model adapter.
 - `src/dataset.ts`, `src/evaluation.ts`, `src/langfuse.ts`: synthetic cases, fail-closed scoring, and Langfuse tracing and experiments.
 - `src/cli.ts`: developer CLI for checks and experiments.
-- `.github/workflows/checks.yml`: credential-free checks and a manually dispatched live experiment.
+- `.github/workflows/assistant-evaluation.yml`: credential-free regression checks and a manually dispatched live model evaluation.
 
 ## Rules
 

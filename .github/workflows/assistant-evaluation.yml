@@ -1,4 +1,4 @@
-name: Assistant checks
+name: Assistant regression and model evaluation
 
 on:
   pull_request:

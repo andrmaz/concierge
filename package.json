@@ -19,11 +19,12 @@
     "@langfuse/tracing": "6.2.0",
     "@mastra/core": "1.89.0",
     "@mastra/memory": "1.44.0",
-    "@opentelemetry/sdk-node": "0.217.0",
+    "@opentelemetry/sdk-node": "0.223.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
+    "fallow": "^3.57.0",
     "mastra": "1.43.0",
     "typescript": "5.9.3",
     "vite-plus": "1.10.0"
