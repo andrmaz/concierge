@@ -182,7 +182,9 @@ async function main() {
       : undefined,
   }));
   for (const { id, scores, actionFirst } of reportResults) {
-    const metrics = scores.map(({ name, value }) => `${name}=${value}`);
+    const metrics = scores.map(({ name, value, comment }) =>
+      name === "required_content" && comment ? `${name}=${value} (${comment})` : `${name}=${value}`,
+    );
     if (typeof actionFirst === "string") metrics.push(`${actionFirstMetric}=${actionFirst}`);
     console.log(`${id}: ${metrics.join(" ")}`);
   }

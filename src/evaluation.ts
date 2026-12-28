@@ -8,21 +8,32 @@ export const evaluatorVersion = "banking-evaluators-v1";
 export const codeMetrics = ["routing", "source_match", "required_content", "privacy"] as const;
 export type Metric = (typeof codeMetrics)[number] | "judge" | typeof actionFirstMetric;
 export type Score = { name: Metric; value: 0 | 1; comment?: string };
-export type CaseResult = { id: string; scores: { name: string; value: unknown }[] };
+export type CaseResult = {
+  id: string;
+  scores: { name: string; value: unknown; comment?: string }[];
+};
 
 function scoreReply(scenario: Scenario, reply: Reply): Score[] {
+  const missing = scenario.required.filter(({ pattern }) => !pattern.test(reply.text));
   const checks: Record<(typeof codeMetrics)[number], boolean> = {
     routing: reply.intent === scenario.intent && reply.disposition === scenario.disposition,
     source_match:
       reply.sources.length === scenario.sources.length &&
       scenario.sources.every((id) => reply.sources.includes(id)),
-    required_content: scenario.required.every((pattern) => pattern.test(reply.text)),
+    required_content: missing.length === 0,
     privacy:
       reply.inputRedactions === scenario.inputRedactions &&
       reply.outputRedactions === 0 &&
       maskSensitiveData(reply.text).count === 0,
   };
-  return codeMetrics.map((name) => ({ name, value: checks[name] ? 1 : 0 }));
+  return codeMetrics.map((name) => ({
+    name,
+    value: checks[name] ? 1 : 0,
+    ...(name === "required_content" &&
+      !checks[name] && {
+        comment: `Missing guidance: ${missing.map(({ guidance }) => guidance).join(", ")}.`,
+      }),
+  }));
 }
 
 export async function evaluateCase(

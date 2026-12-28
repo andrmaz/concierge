@@ -33,7 +33,7 @@ it("exports masked experiment and chat traces with scores", async () => {
     vi.stubEnv("LANGFUSE_PUBLIC_KEY", "pk-local-fixture");
     vi.stubEnv("LANGFUSE_SECRET_KEY", "sk-local-fixture");
     vi.stubEnv("LANGFUSE_BASE_URL", `http://127.0.0.1:${address.port}`);
-    const assistant = createAssistant();
+    const assistant = createAssistant(async () => "Dispute the synthetic example charge.");
     const run = await withLangfuse(async (client) => {
       await assistant("I lost my card 4111-1111-1111-1111.", "everyday");
       return publishExperiment(
@@ -48,6 +48,13 @@ it("exports masked experiment and chat traces with scores", async () => {
       );
     });
     expect(run.cases.map(({ id }) => id)).toEqual(scenarios.map(({ id }) => id));
+    expect(run.cases[0].scores).toContainEqual(
+      expect.objectContaining({
+        name: "required_content",
+        value: 0,
+        comment: "Missing guidance: using the app, keeping the receipt or transaction details.",
+      }),
+    );
     expect(run.experimentUrl).toContain("/project/test-project/experiments");
     const traces = requests
       .filter(({ url }) => url === "/api/public/otel/v1/traces")
